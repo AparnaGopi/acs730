@@ -8,7 +8,16 @@
       "artifact_id": "us-east-1:ami-04d680f36d42ce35c",
       "packer_run_uuid": "3fc42e35-3e50-f21e-16d8-0ba03b9716d7",
       "custom_data": null
+    },
+    {
+      "name": "web",
+      "builder_type": "amazon-ebs",
+      "build_time": 1796345709,
+      "files": null,
+      "artifact_id": "us-east-1:ami-066f3a16ea74f569d",
+      "packer_run_uuid": "e2a09d2d-93f2-cde8-87eb-b50934f38c6b",
+      "custom_data": null
     }
   ],
-  "last_run_uuid": "3fc42e35-3e50-f21e-16d8-0ba03b9716d7"
+  "last_run_uuid": "e2a09d2d-93f2-cde8-87eb-b50934f38c6b"
 }
