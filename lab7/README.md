@@ -54,7 +54,87 @@ forever with no error.
 serving. Deleting all pods did not leave zero: the ReplicaSet replaced them within
 seconds because the declared state still said 4. I then scaled back to 2.
 
-<!-- Week 10 answers (4 and 5) added in Part 2 -->
+## 4. Why a GitHub-hosted runner cannot deploy to this cluster
+This is network reachability, not permissions. The kind API server listens on
+127.0.0.1 inside a Docker container on my EC2 workstation: it has no public address,
+no DNS name, and a security group in front of the instance. A GitHub-hosted runner is a
+throwaway VM in GitHub's own network, so there is nothing for it to connect to, and no
+token, secret or RBAC rule can fix that because nothing is being refused. A self-hosted
+runner solves it by running *on* the workstation and polling GitHub **outbound** for
+jobs. By contrast `lab7-ci.yml` is fine on `ubuntu-latest` because kubeconform only
+reads files and never touches a cluster.
+
+## 5. Self-hosted runner risk, mitigations, residual risk
+**Threat:** a self-hosted runner executes whatever workflow is in the triggering commit,
+on my workstation, as `ec2-user`, with the LabRole instance profile, docker group
+membership and my kubeconfig. On a public repository, a workflow triggered by
+`pull_request` would let anyone who forks the repo run their code on my machine.
+
+**Mitigations I applied:**
+- `lab7-deploy.yml` triggers only on `push` to `main` (plus manual `workflow_dispatch`),
+  never `pull_request`. Only I can push to main. Experiment B confirms every deploy run
+  was `push main`.
+- Repository setting "Require approval for all external contributors" for fork PR
+  workflows, as a second layer.
+- The deploy uses the scoped `lab7-deployer` ServiceAccount, not the kind admin.
+- The runner registration token was generated just before use and never written to the repo.
+- The runner is removed (service uninstalled and deregistered) at the end of the lab.
+
+**Residual risk:** anyone who can push to `main` (me, or anyone who steals my GitHub
+credentials) still gets arbitrary code execution on the workstation as `ec2-user`, with
+the LabRole instance profile and docker group membership, which is effectively root on
+that machine. The mitigations reduce *who* can trigger the runner; they do not limit
+*what* a triggered job can do. The control that would actually reduce this is an
+ephemeral runner, or a runner on a separate throwaway machine that is not also my
+workstation.
+
+## The deployer ServiceAccount
+`week10-auth-can-i.txt`: patch deployments **yes**; delete deployments **no**; get
+secrets **no**; create namespaces **no**; delete nodes **no**. It is a namespaced Role,
+not a ClusterRole. ConfigMaps are writable because configuration is something a deploy
+legitimately changes; Secrets are not even readable, because reading Secrets means
+reading every credential in the namespace. The pods still receive `APP_TOKEN` because a
+`secretKeyRef` is resolved by the kubelet under its own identity, not by whoever created
+the Deployment. `replicasets: get/list/watch` is there so `rollout undo` can read old
+ReplicaSets.
+
+## Why rollout status is its own step
+`kubectl set image` returns success as soon as the API server accepts the edit, before a
+single pod starts. `kubectl rollout status --timeout=120s` blocks until the new
+ReplicaSet is available and exits non-zero if not; as its own `run:` step, that exit
+code fails the job. Without it, the broken-probe deploy (`week10-deploy-red.png`) would
+have reported green. In that run the new pods stayed at 0/1, the old pods kept serving
+(`/healthz` still returned ok), and the job failed at exactly that step with
+"timed out waiting for the condition".
+
+I also hardened the smoke test: the first deploy failed with curl exit 52 (empty reply)
+because curl ran while an old pod was terminating. Adding `--retry-all-errors` fixed it.
+
+## Rollback
+The broken readiness path (`/not-a-real-path`) left the rollout stuck. A plain
+`kubectl rollout undo` went back only one revision, which still had the broken probe,
+because each pipeline deploy creates two revisions (`apply` with the manifest's image,
+then `set image`). I used `rollout history --revision=N` to find a good revision and
+`rollout undo --to-revision`, run as the deployer identity, which restored `/healthz`
+and 2/2 (`week10-rollout-undo.txt`). `rollout undo` fixes the cluster, not the
+repository: `main` still contained the broken path, so the next deploy would have
+reapplied it. I committed the fix (PR #30), and the following deploy was green.
 
 ## Experiments
-<!-- two write-ups: predict / run / explain -->
+
+### A. Change a ConfigMap and watch nothing happen
+**Prediction:** <write what you predicted>.
+**Result:** after applying `LOG_LEVEL: "debug"`, `printenv LOG_LEVEL` in the running pod
+still showed `info`. After `kubectl rollout restart` it showed `debug`. `envFrom`
+values are injected only when a container starts, so a deploy that changes only a
+ConfigMap can report success while the running app changes nothing. I reverted to `info`.
+
+### B. Test the trigger, not the permissions
+**Prediction:** <write what you predicted>.
+**Result:** on PRs #28 to #30, only `lab7-ci` (and the other PR checks) ran, on
+GitHub-hosted `ubuntu-latest` runners. `lab7-deploy` ran only after each merge;
+`gh run list` shows every deploy run as `push main`. `lab7-ci` is safe on
+`pull_request` because a stranger's code runs on GitHub's throwaway VM with no route to
+my workstation. `lab7-deploy` on `pull_request` would run that same code on my machine.
+"Require approval for all external contributors" is a second layer, because it depends
+on a human clicking approve correctly; the trigger is the real control.
