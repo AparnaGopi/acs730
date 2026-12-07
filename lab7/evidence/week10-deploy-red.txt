@@ -1,0 +1,15 @@
+deploy	Wait for the rollout, and fail the job if it does not finish	﻿2026-12-07T00:17:35.8287460Z ##[group]Run kubectl -n "$NS" rollout status "deployment/$DEPLOYMENT" --timeout=120s
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8296564Z ^[[36;1mkubectl -n "$NS" rollout status "deployment/$DEPLOYMENT" --timeout=120s^[[0m
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8305968Z shell: /usr/bin/bash -e {0}
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8307805Z env:
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8309207Z   CLUSTER: acs730
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8320366Z   NS: lab7
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8321942Z   DEPLOYMENT: acs730-lab4
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8323957Z   KUBECONFIG: /home/ec2-user/.kube/lab7-deployer.conf
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:35.8326419Z ##[endgroup]
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:36.1113558Z Waiting for deployment "acs730-lab4" rollout to finish: 0 out of 2 new replicas have been updated...
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:36.1118975Z Waiting for deployment "acs730-lab4" rollout to finish: 0 out of 2 new replicas have been updated...
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:36.1123904Z Waiting for deployment "acs730-lab4" rollout to finish: 0 out of 2 new replicas have been updated...
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:17:36.1571511Z Waiting for deployment "acs730-lab4" rollout to finish: 1 out of 2 new replicas have been updated...
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:19:36.0365123Z error: timed out waiting for the condition
+deploy	Wait for the rollout, and fail the job if it does not finish	2026-12-07T00:19:36.0415820Z ##[error]Process completed with exit code 1.
