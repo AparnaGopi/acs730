@@ -1,3 +1,4 @@
+
 # Lab 7 — Kubernetes on kind, and CI/CD to it
 
 ## 1. Tool versions
@@ -123,7 +124,8 @@ reapplied it. I committed the fix (PR #30), and the following deploy was green.
 ## Experiments
 
 ### A. Change a ConfigMap and watch nothing happen
-**Prediction:** <write what you predicted>.
+**Prediction:** Partly as predicted: lab7-deploy never ran on a PR. But lab7-ci was not the only check — lab4-ci, lab3-ci and Midterm Practice CI also ran on every PR because they have no paths filter, all on GitHub-hosted runners, so none of them touched my workstation.
+
 **Result:** after applying `LOG_LEVEL: "debug"`, `printenv LOG_LEVEL` in the running pod
 still showed `info`. After `kubectl rollout restart` it showed `debug`. `envFrom`
 values are injected only when a container starts, so a deploy that changes only a
