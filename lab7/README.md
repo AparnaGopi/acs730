@@ -124,7 +124,7 @@ reapplied it. I committed the fix (PR #30), and the following deploy was green.
 ## Experiments
 
 ### A. Change a ConfigMap and watch nothing happen
-**Prediction:** Partly as predicted: lab7-deploy never ran on a PR. But lab7-ci was not the only check — lab4-ci, lab3-ci and Midterm Practice CI also ran on every PR because they have no paths filter, all on GitHub-hosted runners, so none of them touched my workstation.
+**Prediction:** PI expected the running pods to pick up debug immediately, since the ConfigMap changed.
 
 **Result:** after applying `LOG_LEVEL: "debug"`, `printenv LOG_LEVEL` in the running pod
 still showed `info`. After `kubectl rollout restart` it showed `debug`. `envFrom`
@@ -132,7 +132,7 @@ values are injected only when a container starts, so a deploy that changes only 
 ConfigMap can report success while the running app changes nothing. I reverted to `info`.
 
 ### B. Test the trigger, not the permissions
-**Prediction:** <write what you predicted>.
+**Prediction:** I expected only lab7-ci to run on the PR, on a GitHub-hosted runner, and lab7-deploy not to run at all until merge. Partly right: lab7-deploy never ran on a PR, but lab4-ci, lab3-ci and Midterm Practice CI also ran on every PR (no paths filter), all on GitHub-hosted runners..
 **Result:** on PRs #28 to #30, only `lab7-ci` (and the other PR checks) ran, on
 GitHub-hosted `ubuntu-latest` runners. `lab7-deploy` ran only after each merge;
 `gh run list` shows every deploy run as `push main`. `lab7-ci` is safe on
