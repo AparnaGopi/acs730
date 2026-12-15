@@ -1,0 +1,121 @@
+name: Final Practice Deploy
+
+# Task 3: the deploy waits for the rollout, retries the smoke test, rolls back
+#         on failure and still ends red.
+# Task 4: the tfsec scan blocks on any HIGH or CRITICAL finding. Make the
+#         "security scan" job a required status check on main in branch
+#         protection so it is a blocking, required check.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'final-practice/**'
+      - '.github/workflows/final-practice-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: final-practice-deploy
+  cancel-in-progress: false
+
+jobs:
+  policy-gate:
+    name: security scan
+    runs-on: ubuntu-latest
+    env:
+      TFSEC_VERSION: v1.28.14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Terraform validate
+        working-directory: final-practice/terraform
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Install tfsec
+        run: |
+          curl -sSL -o tfsec \
+            "https://github.com/aquasecurity/tfsec/releases/download/${TFSEC_VERSION}/tfsec-linux-amd64"
+          chmod +x tfsec
+          sudo mv tfsec /usr/local/bin/tfsec
+          tfsec --version
+
+      # No continue-on-error / --soft-fail: tfsec exits non-zero on any finding
+      # at or above HIGH, which fails this job and therefore blocks deploy.
+      - name: Scan the Terraform (blocking on HIGH and CRITICAL)
+        run: tfsec final-practice/terraform --no-color --minimum-severity HIGH
+
+  deploy:
+    name: deploy to kubernetes
+    needs: policy-gate
+    runs-on: self-hosted
+    env:
+      KUBECONFIG: /home/ec2-user/.kube/config
+      CLUSTER: acs730
+      NS: acs730-final
+      IMAGE: acs730-web:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t "$IMAGE" final-practice/app
+
+      - name: Load the image into the kind cluster
+        run: kind load docker-image "$IMAGE" --name "$CLUSTER"
+
+      - name: Apply manifests
+        run: |
+          kubectl apply -f final-practice/k8s/namespace.yaml
+          kubectl apply -f final-practice/k8s/configmap.yaml -f final-practice/k8s/service.yaml
+          # Apply the Deployment with this commit's image already in it, so one
+          # pipeline run creates one revision and "rollout undo" goes back to the
+          # previous run's image rather than to an intermediate revision.
+          sed "s|image: acs730-web:final-practice|image: ${IMAGE}|" \
+            final-practice/k8s/deployment.yaml | kubectl apply -f -
+
+      - name: Update the Deployment to this commit's image
+        run: kubectl -n "$NS" set image deployment/acs730-web "web=$IMAGE"
+
+      - name: Wait for the rollout
+        id: rollout
+        run: kubectl -n "$NS" rollout status deployment/acs730-web --timeout=120s
+
+      - name: Smoke test (retry for up to 30 seconds)
+        id: smoke
+        run: |
+          deadline=$((SECONDS + 30))
+          until curl -fsS --max-time 3 http://localhost:30080/healthz; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::Smoke test failed: /healthz did not answer within 30 seconds"
+              exit 1
+            fi
+            echo "healthz not ready yet, retrying in 3s..."
+            sleep 3
+          done
+          echo
+          echo "Smoke test passed"
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl -n "$NS" get pods -o wide || true
+          kubectl -n "$NS" describe deployment/acs730-web || true
+          kubectl -n "$NS" get events --sort-by=.lastTimestamp | tail -30 || true
+          kubectl -n "$NS" logs -l app=acs730-web --tail=50 --all-containers || true
+
+      # Runs only when the rollout or the smoke test failed. The job is already
+      # failed at this point; this step does not change that, so it still ends red.
+      - name: Roll back to the last good version
+        if: failure() && (steps.rollout.outcome == 'failure' || steps.smoke.outcome == 'failure')
+        run: |
+          echo "::error::Deploy of $IMAGE failed -- rolling back acs730-web"
+          kubectl -n "$NS" rollout undo deployment/acs730-web
+          kubectl -n "$NS" rollout status deployment/acs730-web --timeout=120s
