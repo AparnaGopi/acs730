@@ -16,3 +16,4 @@ lab3/.terraform.lock.hcl
 midterm-practice/.terraform.lock.hcl
 terraform-provider-aws
 tfplan
+.terraform/

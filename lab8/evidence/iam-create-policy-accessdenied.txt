@@ -1,0 +1,29 @@
+
+An error occurred (EntityAlreadyExists) when calling the CreatePolicy operation: A policy called acs730-lab8-deploy already exists. Duplicate names are not allowed.
+
+Thu Dec 17 01:28:55 UTC 2026
+{
+    "UserId": "AROAXX3LL753OLY52ZNZT:i-0f1e4425d686ab24f",
+    "Account": "532264255350",
+    "Arn": "arn:aws:sts::532264255350:assumed-role/LabRole/i-0f1e4425d686ab24f"
+}
+{
+    "Policy": {
+        "PolicyName": "acs730-lab8-deploy",
+        "PolicyId": "ANPAXX3LL753L72QL5TT6",
+        "Arn": "arn:aws:iam::532264255350:policy/acs730-lab8-deploy",
+        "Path": "/",
+        "DefaultVersionId": "v1",
+        "AttachmentCount": 0,
+        "PermissionsBoundaryUsageCount": 0,
+        "IsAttachable": true,
+        "CreateDate": "2026-12-17T01:28:37+00:00",
+        "UpdateDate": "2026-12-17T01:28:37+00:00",
+        "Tags": []
+    }
+}
+
+Policy deleted at:
+Thu Dec 17 01:29:53 UTC 2026
+
+An error occurred (NoSuchEntity) when calling the GetPolicy operation: Policy arn:aws:iam::532264255350:policy/acs730-lab8-deploy was not found.
